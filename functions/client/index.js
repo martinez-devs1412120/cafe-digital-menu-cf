@@ -200,7 +200,7 @@ export async function onRequest(ctx) {
   </div>
 </div>` : '';
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#221b15"><title>Menu · ${e(shop.toUpperCase())}</title><link rel="stylesheet" href="/assets/style.css"><script src="/assets/vendor/qrcode.min.js"></script></head><body class="client-body tq" data-table-token="${e(dineTable ? tableToken : '')}" data-mode="${takeoutMode ? 'takeout' : 'normal'}" data-shop="${e(shop)}">
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#221b15"><title>Menu · ${e(shop.toUpperCase())}</title><link rel="stylesheet" href="/assets/style.css"><meta name="google-site-verification" content="hNf4T9qj5xUbMa96xA01ofXPPQr4hbVYNPzLRu0gNLk"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><script src="/assets/vendor/qrcode.min.js"></script></head><body class="client-body tq" data-table-token="${e(dineTable ? tableToken : '')}" data-mode="${takeoutMode ? 'takeout' : 'normal'}" data-shop="${e(shop)}">
 
 <div class="tq-sticky">
   <header class="tq-head">

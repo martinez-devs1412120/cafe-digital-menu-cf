@@ -136,7 +136,7 @@ export async function onRequestPost(ctx) {
 }
 
 function loginPageHtml(brandName, csrfToken, error) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Staff Login · ${e(brandName)}</title><link rel="stylesheet" href="/assets/style.css"></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Staff Login · ${e(brandName)}</title><link rel="stylesheet" href="/assets/style.css"><meta name="google-site-verification" content="hNf4T9qj5xUbMa96xA01ofXPPQr4hbVYNPzLRu0gNLk"><link rel="icon" href="/favicon.svg" type="image/svg+xml"></head>
 <body class="auth-page"><form class="auth-card" method="post"><p class="eyebrow">${e(brandName.toUpperCase())} · STAFF</p><h1>Welcome back.</h1><p class="muted">Sign in to manage the menu and handle customer orders.</p>
 ${error ? `<div class="error">${e(error)}</div>` : ''}
 <input type="hidden" name="csrf" value="${e(csrfToken)}"><label>Username</label><input name="username" required maxlength="60" autocomplete="username"><label>Password</label><input type="password" name="password" required autocomplete="current-password"><button class="btn" type="submit">Sign in</button><a class="text-link" href="/client/">Open customer menu</a></form></body></html>`;
