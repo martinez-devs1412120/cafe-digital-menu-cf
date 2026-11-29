@@ -5,6 +5,9 @@ All notable changes to the Sparks Café digital menu — newest first.
 
 ## [Unreleased]
 
+### Added
+- **SEO basics** — robots.txt, sitemap.xml, favicon, meta descriptions, canonical URLs, Open Graph tags, and Restaurant structured data so search engines can discover sparks-aurora.pages.dev (PR #3)
+
 ### Changed
 - **Whole-app re-theme** — charcoal minimal palette (near-white `#fafaf8`, white cards, charcoal `#1f1f1f` surfaces, single burnt-orange `#c2571b` accent) applied to customer menu, tracking page, admin, and login
 - Fonts upgraded to **Fraunces** (display) + **Inter** (UI) via Google Fonts on all pages; placeholder artwork redrawn to match
