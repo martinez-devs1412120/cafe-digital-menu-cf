@@ -3,7 +3,7 @@ import { hashPassword } from '../_shared/auth.js';
 import { generateCsrf, setCsrfCookie, verifyCsrf } from '../_shared/csrf.js';
 
 function setupPageHtml(csrfToken, message, count) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="google-site-verification" content="hNf4T9qj5xUbMa96xA01ofXPPQr4hbVYNPzLRu0gNLk"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Set up admin</title><link rel="stylesheet" href="/assets/style.css"></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Set up admin</title><link rel="stylesheet" href="/assets/style.css"></head>
 <body class="auth-page"><form class="auth-card" method="post"><p class="eyebrow">FIRST-TIME SETUP</p><h1>Create admin</h1>
 ${message ? `<div class="notice">${e(message)}</div>` : ''}
 ${count > 0
