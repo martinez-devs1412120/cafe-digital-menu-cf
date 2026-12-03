@@ -101,7 +101,7 @@ function renderForm(id, product, cats, csrfToken, error, imageUploadNotice) {
 
   const catOptions = cats.map(c => `<option value="${c.id}"${product.category_id == c.id ? ' selected' : ''}>${e(c.name)}</option>`).join('');
 
-  const currentImageHtml = product.image ? `<div class="full current-image"><img src="${e(productImage(product.image, null))}" alt="Current product photo"><span>Current photo — uploading a new one replaces it.</span></div>` : '';
+  const currentImageHtml = product.image ? `<div class="full current-image"><img src="${e(productImage(product.image, null))}" alt="Current product photo" loading="lazy" decoding="async"><span>Current photo — uploading a new one replaces it.</span></div>` : '';
 
   return `
 <div class="page-heading"><div><p class="eyebrow">MENU MANAGEMENT</p><h1>${id ? 'Edit product' : 'Add a product'}</h1></div><a class="text-link" href="/admin/products">← Back to products</a></div>

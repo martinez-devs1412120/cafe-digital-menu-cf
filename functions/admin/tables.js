@@ -92,18 +92,18 @@ export async function onRequest(ctx) {
   const csrfToken = generateCsrf();
 
   const tableHtml = !tables.length
-    ? `<tr><td colspan="4"><div class="empty-state"><img src="/assets/coffee-placeholder.svg" alt=""><p>No tables yet. Add one above, then print the QR codes and stick them on the tables.</p></div></td></tr>`
-    : tables.map(t => `<tr><td><form method="post" class="inline-form"><input type="hidden" name="csrf" value="${e(csrfToken)}"><input type="hidden" name="rename_id" value="${t.id}"><input name="label" value="${e(t.label)}" maxlength="40" class="rename-input"><button class="small-btn" type="submit">Rename</button></form></td>
-<td>${t.active_orders}</td>
-<td><span class="status ${t.is_active ? 'st-ready' : 'st-cancelled'}">${t.is_active ? 'Active' : 'Off'}</span></td>
-<td><form method="post" class="inline-form"><input type="hidden" name="csrf" value="${e(csrfToken)}"><input type="hidden" name="toggle_id" value="${t.id}"><button class="small-btn" type="submit">${t.is_active ? 'Turn off' : 'Turn on'}</button></form>
+    ? `<tr class="empty-row"><td colspan="4" data-label=""><div class="empty-state"><img src="/assets/coffee-placeholder.svg" alt=""><p>No tables yet. Add one above, then print the QR codes and stick them on the tables.</p></div></td></tr>`
+    : tables.map(t => `<tr><td data-label="Table"><form method="post" class="inline-form"><input type="hidden" name="csrf" value="${e(csrfToken)}"><input type="hidden" name="rename_id" value="${t.id}"><input name="label" value="${e(t.label)}" maxlength="40" class="rename-input"><button class="small-btn" type="submit">Rename</button></form></td>
+<td data-label="Active orders">${t.active_orders}</td>
+<td data-label="Status"><span class="status ${t.is_active ? 'st-ready' : 'st-cancelled'}">${t.is_active ? 'Active' : 'Off'}</span></td>
+<td data-label="Actions"><form method="post" class="inline-form"><input type="hidden" name="csrf" value="${e(csrfToken)}"><input type="hidden" name="toggle_id" value="${t.id}"><button class="small-btn" type="submit">${t.is_active ? 'Turn off' : 'Turn on'}</button></form>
  <form method="post" class="inline-form confirm-delete"><input type="hidden" name="csrf" value="${e(csrfToken)}"><input type="hidden" name="delete_id" value="${t.id}"><button class="text-link danger-text link-button" type="submit">Delete</button></form></td></tr>`).join('');
 
   const bodyHtml = `
 <div class="page-heading"><div><p class="eyebrow">FLOOR PLAN</p><h1>Tables</h1><p class="muted">Each table gets its own QR code, so orders and updates know where they belong.</p></div><a class="btn" href="/admin/tables?takeout_qr=1" target="_blank">🏷 Takeout QR</a><a class="btn" href="/admin/tables?print=1" target="_blank">🖨 Table QRs</a><a class="btn" href="/admin/standee_print" target="_blank">🗂 Standee sheet</a></div>
 <form class="panel inline-form category-form" method="post"><input type="hidden" name="csrf" value="${e(csrfToken)}"><input name="add_label" placeholder="e.g. Table 5, Sofa 2, Bar 1" required maxlength="40"><button class="btn" type="submit">+ Add table</button></form>
 ${error ? `<p class="error">${e(error)}</p>` : ''}
-<div class="panel table-wrap"><table><thead><tr><th>Table</th><th>Active orders today</th><th>Status</th><th>Actions</th></tr></thead>
+<div class="panel table-wrap responsive-table"><table><thead><tr><th>Table</th><th>Active orders today</th><th>Status</th><th>Actions</th></tr></thead>
 ${tableHtml}
 </table></div>
 <p class="muted small-note">Turning a table off hides it from new QR sheets; scans of its code stop anchoring orders. Deleting it keeps past orders (their table link is simply removed).</p>`;
