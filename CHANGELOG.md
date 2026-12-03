@@ -5,6 +5,9 @@ All notable changes to the Sparks Café digital menu — newest first.
 
 ## [Unreleased]
 
+### Removed
+- **Live-availability label** in the customer menu header — dropped the “Live · availability updates by itself” line to free up header space; background availability sync still works
+
 ### Added
 - **SEO basics** — robots.txt, sitemap.xml, favicon, meta descriptions, canonical URLs, Open Graph tags, and Restaurant structured data so search engines can discover sparks-aurora.pages.dev (PR #3)
 
