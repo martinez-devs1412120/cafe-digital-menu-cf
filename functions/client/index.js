@@ -209,7 +209,6 @@ export async function onRequest(ctx) {
         <span class="tq-brandchip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h12v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8.5 5.5V3.5M12 5.5V3.5"/></svg></span>
         <span class="tq-brand">${e(shop.toUpperCase())}</span>
       </div>
-      <span class="tq-live" id="tq-live">Live · availability updates by itself</span>
     </div>
     <div class="tq-headright">
       ${!takeoutMode ? (dineTable

@@ -702,30 +702,6 @@ body.client-body .st-cancelled { background: #f8e9e6; color: #a4473f; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tq-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--c-muted);
-  margin-top: 2px;
-}
-.tq-live::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--c-live);
-  animation: livepulse 2.2s ease-in-out infinite;
-  flex: none;
-}
-@keyframes livepulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(47, 122, 77, .3); }
-  50% { opacity: .6; box-shadow: 0 0 0 5px rgba(47, 122, 77, 0); }
-}
 .tq-headright { display: flex; align-items: center; gap: 9px; flex: none; }
 .tq-table {
   display: inline-flex;
