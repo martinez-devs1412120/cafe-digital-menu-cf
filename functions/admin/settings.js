@@ -141,10 +141,10 @@ export async function onRequest(ctx) {
   const csrfToken = generateCsrf();
 
   const teamRows = team.map(member => `<tr>
-    <td>${e(member.username)}</td>
-    <td><span class="status ${member.role === 'admin' ? 'st-ready' : 'st-preparing'}">${e(member.role.charAt(0).toUpperCase() + member.role.slice(1))}</span></td>
-    <td>${e(member.created_at)}</td>
-    <td>${parseInt(member.id) !== session.admin_id
+    <td data-label="Username">${e(member.username)}</td>
+    <td data-label="Role"><span class="status ${member.role === 'admin' ? 'st-ready' : 'st-preparing'}">${e(member.role.charAt(0).toUpperCase() + member.role.slice(1))}</span></td>
+    <td data-label="Created">${e(member.created_at)}</td>
+    <td data-label="Actions">${parseInt(member.id) !== session.admin_id
       ? `<form method="post" class="inline-form confirm-delete"><input type="hidden" name="csrf" value="${e(csrfToken)}"><input type="hidden" name="section" value="team_delete"><input type="hidden" name="team_id" value="${member.id}"><button class="text-link danger-text link-button" type="submit">Delete</button></form>`
       : '<span class="muted">You</span>'
     }</td>
@@ -176,7 +176,7 @@ ${savedMsg}${errorMsg}
 <div class="panel panel-narrow">
   <h2>Team accounts</h2>
   <p class="muted">Staff accounts can open the live Orders board. Admin accounts can also change the menu, tables, settings and team.</p>
-  <div class="table-wrap"><table><thead><tr><th>Username</th><th>Role</th><th>Created</th><th></th></tr></thead><tbody>
+  <div class="table-wrap responsive-table"><table><thead><tr><th>Username</th><th>Role</th><th>Created</th><th></th></tr></thead><tbody>
   ${teamRows}
   </tbody></table></div>
   <h3>Add a team account</h3>

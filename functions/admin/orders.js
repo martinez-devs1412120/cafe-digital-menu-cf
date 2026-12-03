@@ -67,6 +67,7 @@ export async function onRequest(ctx) {
 ${statsHtml}
 <div class="orders-toolbar panel">
  <form class="order-search" method="get"><input name="q" value="${e(q)}" placeholder="Search order # or customer" maxlength="60"><button class="small-btn" type="submit">Search</button></form>
+ <span class="board-stamp" id="orders-updated">Updated just now</span>
  <form class="order-export" method="get" action="/admin/export_orders"><input type="hidden" name="q" value="${e(q)}"><label>From</label><input type="date" name="from" value="${e(url.searchParams.get('from') || new Date().toISOString().slice(0, 10))}"><label>To</label><input type="date" name="to" value="${e(url.searchParams.get('to') || new Date().toISOString().slice(0, 10))}"><button class="small-btn" type="submit">Export CSV</button></form>
 </div>
 <div class="oboard" id="oboard">

@@ -401,6 +401,22 @@ document.getElementById('order-form')?.addEventListener('submit', function (e) {
     openTablePicker();
     toast('Pick your table first — or switch to Take-out.');
   }
+  if (e.defaultPrevented) return;
+  // The redirect can take a moment on a phone connection — show that the
+  // order is on its way and block a second tap.
+  var send = this.querySelector('.tq-send');
+  if (send) {
+    send.dataset.label = send.textContent;
+    send.textContent = 'PLACING ORDER...';
+    send.disabled = true;
+  }
+});
+window.addEventListener('pageshow', function () {
+  document.querySelectorAll('.tq-send[data-label]').forEach(function (btn) {
+    btn.textContent = btn.dataset.label;
+    btn.disabled = false;
+    delete btn.dataset.label;
+  });
 });
 document.getElementById('tq-search')?.addEventListener('input', applyFilters);
 

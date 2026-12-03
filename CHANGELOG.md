@@ -12,6 +12,8 @@ All notable changes to the Sparks Café digital menu — newest first.
 - **SEO basics** — robots.txt, sitemap.xml, favicon, meta descriptions, canonical URLs, Open Graph tags, and Restaurant structured data so search engines can discover sparks-aurora.pages.dev (PR #3)
 
 ### Changed
+- **Admin mobile layout** — compact sticky header, bottom tab bar with safe-area padding, card-style tables on phones, full-width add-table controls, and a swipeable order board that keeps its scroll position during auto-refresh
+- **Rendering polish** — cross-page view transitions, smooth scrolling, a visible order-board refresh stamp that only fades when content changes, submit busy states on admin and customer order forms, and lazy-loaded admin images
 - **Whole-app re-theme** — charcoal minimal palette (near-white `#fafaf8`, white cards, charcoal `#1f1f1f` surfaces, single burnt-orange `#c2571b` accent) applied to customer menu, tracking page, admin, and login
 - Fonts upgraded to **Fraunces** (display) + **Inter** (UI) via Google Fonts on all pages; placeholder artwork redrawn to match
 
