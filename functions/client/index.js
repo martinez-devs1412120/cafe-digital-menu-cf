@@ -1,4 +1,4 @@
-import { queryAll, queryOne, getSetting, tableForToken, tableDisplay, tableShortLabel, productImage, e } from '../_shared/db.js';
+import { queryAll, queryOne, getSetting, tableForToken, tableForId, tableDisplay, tableShortLabel, productImage, e } from '../_shared/db.js';
 import { generateCsrf, setCsrfCookie } from '../_shared/csrf.js';
 
 function md5Polyfill(str) {
@@ -28,13 +28,23 @@ export async function onRequest(ctx) {
 
   const takeoutMode = url.searchParams.get('mode') === 'takeout';
   let tableToken = url.searchParams.get('t') || '';
-  let dineTable = tableToken ? await tableForToken(db, tableToken) : null;
+  const requestedQrId = url.searchParams.get('qid') || '';
+  const requestedQrIssuedAt = url.searchParams.get('ts') || '';
+  const manualTableId = url.searchParams.get('table') || '';
+  let dineTable = tableToken ? await tableForToken(db, tableToken, requestedQrId, requestedQrIssuedAt) : null;
+  if (tableToken && !dineTable && !takeoutMode) {
+    return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR code unavailable</title><body><main><h1>This table QR code is invalid or outdated.</h1><p>Please ask a staff member for a current QR code.</p></main></body></html>', {
+      status: 410,
+      headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+    });
+  }
+  if (!dineTable && manualTableId && !takeoutMode) dineTable = await tableForId(db, manualTableId);
   if (!dineTable) tableToken = '';
   if (takeoutMode) { tableToken = ''; dineTable = null; }
 
   let tableChoices = [];
   if (!dineTable && !takeoutMode) {
-    tableChoices = await queryAll(db, 'SELECT label, token FROM restaurant_tables WHERE is_active=1');
+    tableChoices = await queryAll(db, 'SELECT id, label FROM restaurant_tables WHERE is_active=1');
     tableChoices.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }));
   }
 
@@ -193,14 +203,14 @@ export async function onRequest(ctx) {
     <h2>Which table are you at?</h2>
     <p class="muted">Pick your table so the counter knows where to bring your order.</p>
     <div class="tq-tablegrid" id="table-grid">
-      ${tableChoices.map(t => `<button type="button" class="tq-tableopt" data-token="${e(t.token)}" data-label="${e(tableDisplay(t.label))}"><span>TABLE</span><b>${e(tableShortLabel(t.label).toUpperCase())}</b></button>`).join('')}
+      ${tableChoices.map(t => `<button type="button" class="tq-tableopt" data-table-id="${e(t.id)}" data-label="${e(tableDisplay(t.label))}"><span>TABLE</span><b>${e(tableShortLabel(t.label).toUpperCase())}</b></button>`).join('')}
     </div>
     ${!tableChoices.length ? '<p class="muted">No tables are set up yet. Ask staff, or choose take-out.</p>' : ''}
     <button type="button" class="outline-btn tq-takeoutbtn" id="table-takeout">Order take-out instead</button>
   </div>
 </div>` : '';
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fafaf8"><title>${e(shop)} — Menu & Table Ordering</title><meta name="description" content="Order coffee, drinks and food from your table at ${e(shop)}. Browse the menu, customize your order, and pay at the counter."><link rel="canonical" href="${e(menuUrl)}"><meta property="og:title" content="${e(shop)} — Menu & Table Ordering"><meta property="og:description" content="Scan, browse and order — pay at the counter."><meta property="og:url" content="${e(menuUrl)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":${JSON.stringify(shop)},"url":${JSON.stringify(menuUrl)},"servesCuisine":["Coffee","Cafe"],"priceRange":"₱₱"}</script><link rel="stylesheet" href="/assets/style.css"><script src="/assets/vendor/qrcode.min.js"></script></head><body class="client-body tq" data-table-token="${e(dineTable ? tableToken : '')}" data-mode="${takeoutMode ? 'takeout' : 'normal'}" data-shop="${e(shop)}">
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fafaf8"><title>${e(shop)} — Menu & Table Ordering</title><meta name="description" content="Order coffee, drinks and food from your table at ${e(shop)}. Browse the menu, customize your order, and pay at the counter."><link rel="canonical" href="${e(menuUrl)}"><meta property="og:title" content="${e(shop)} — Menu & Table Ordering"><meta property="og:description" content="Scan, browse and order — pay at the counter."><meta property="og:url" content="${e(menuUrl)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":${JSON.stringify(shop)},"url":${JSON.stringify(menuUrl)},"servesCuisine":["Coffee","Cafe"],"priceRange":"₱₱"}</script><link rel="stylesheet" href="/assets/style.css"><script src="/assets/vendor/qrcode.min.js"></script></head><body class="client-body tq" data-table-id="${e(dineTable ? String(dineTable.id) : '')}" data-table-token="${e(dineTable && tableToken ? tableToken : '')}" data-table-qr-id="${e(dineTable && tableToken ? dineTable.qr_id || '' : '')}" data-table-qr-issued-at="${e(dineTable && tableToken ? dineTable.issued_at || '' : '')}" data-mode="${takeoutMode ? 'takeout' : 'normal'}" data-shop="${e(shop)}">
 
 <div class="tq-sticky">
   <header class="tq-head">
@@ -212,7 +222,7 @@ export async function onRequest(ctx) {
     </div>
     <div class="tq-headright">
       ${!takeoutMode ? (dineTable
-        ? `<span class="tq-table" id="tq-table" data-token="${e(tableToken)}">${e(tableDisplay(dineTable.label))}</span>`
+        ? `<span class="tq-table" id="tq-table">${e(tableDisplay(dineTable.label))}</span>`
         : `<button type="button" class="tq-table tq-tablepick" id="tq-tablepick" title="Choose your table">TABLE</button>`) : ''}
       <a class="tq-track" href="/client/order_status">Track order</a>
       <button type="button" class="tq-cartbtn" id="tq-cartopen" title="Your order" aria-label="Your order">
@@ -269,7 +279,10 @@ ${railHtml}
   <form id="order-form" method="post" action="/client/place_order">
     <input type="hidden" name="csrf" value="${e(csrfToken)}">
     <input type="hidden" name="cart" id="cart-json">
+    <input type="hidden" name="table_id" id="table-id" value="${e(dineTable ? String(dineTable.id) : '')}">
     <input type="hidden" name="table_token" id="table-token" value="${e(tableToken)}">
+    <input type="hidden" name="table_qr_id" id="table-qr-id" value="${e(dineTable && tableToken ? dineTable.qr_id || '' : '')}">
+    <input type="hidden" name="table_qr_issued_at" id="table-qr-issued-at" value="${e(dineTable && tableToken ? dineTable.issued_at || '' : '')}">
     <input type="hidden" name="order_type" id="order-type" value="${takeoutMode ? 'Takeaway' : 'Dine-in'}">
     <div id="tq-lines"><div class="tq-emptyline">Your order is empty — tap an item to add it.</div></div>
     <div class="tq-field"><label for="cust-name">NAME</label><input name="customer_name" id="cust-name" maxlength="120" placeholder="Optional — for the cup label" autocomplete="name"></div>
@@ -299,6 +312,7 @@ ${tablePickerModal}
   const headers = new Headers({
     'Content-Type': 'text/html;charset=utf-8',
     'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
   });
   setCsrfCookie(headers, csrfToken);
   return new Response(html, { headers });

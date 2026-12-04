@@ -328,7 +328,7 @@ document.addEventListener('click', function (e) {
   if (e.target.closest('#table-close')) { hideTablePicker(); return; }
   if (e.target.closest('#table-takeout')) { chooseTakeout(); return; }
   var tableOpt = e.target.closest('.tq-tableopt');
-  if (tableOpt) { selectTable(tableOpt.dataset.token); return; }
+  if (tableOpt) { selectTable(tableOpt.dataset.tableId); return; }
   if (e.target.id === 'table-modal') { hideTablePicker(); return; }
   var vbtn = e.target.closest('.sh-vbtn');
   if (vbtn && !vbtn.disabled) {
@@ -395,8 +395,8 @@ document.getElementById('order-form')?.addEventListener('submit', function (e) {
     if (typeEl) typeEl.value = 'Takeaway';
   }
   var typeEl = document.getElementById('order-type');
-  var tokenEl = document.getElementById('table-token');
-  if (typeEl && typeEl.value === 'Dine-in' && document.body.dataset.mode !== 'takeout' && tokenEl && !tokenEl.value) {
+  var tableIdEl = document.getElementById('table-id');
+  if (typeEl && typeEl.value === 'Dine-in' && document.body.dataset.mode !== 'takeout' && tableIdEl && !tableIdEl.value) {
     e.preventDefault();
     openTablePicker();
     toast('Pick your table first — or switch to Take-out.');
@@ -488,33 +488,46 @@ function refreshAvailability() {
 setInterval(refreshAvailability, 20000);
 
 /* ===== Table anchoring + live order alerts (unchanged mechanics) ===== */
-var TABLE_KEY = 'dailycup_table';
+var TABLE_KEY = 'dailycup_table_id_v2';
 var MY_ORDERS_KEY = 'dailycup_my_orders';
+var tableId = '';
 var tableToken = '';
+var tableQrId = '';
+var tableQrIssuedAt = '';
 var activeTables = [];
 (function () {
-  // The server only marks the body with a token after validating it against an
-  // active table. localStorage can outlive a deleted/deactivated table, so it is
-  // accepted only when that table is still in this page's active table list.
+  // Public table choices carry IDs only, never the QR bearer tokens.
+  var serverTableId = document.body.getAttribute('data-table-id') || '';
   var serverToken = document.body.getAttribute('data-table-token') || '';
+  var serverQrId = document.body.getAttribute('data-table-qr-id') || '';
+  var serverQrIssuedAt = document.body.getAttribute('data-table-qr-issued-at') || '';
   document.querySelectorAll('#table-grid .tq-tableopt').forEach(function (b) {
-    activeTables.push({ token: b.dataset.token, label: b.dataset.label || b.textContent.trim() });
+    activeTables.push({ id: b.dataset.tableId || '', label: b.dataset.label || b.textContent.trim() });
   });
-  if (serverToken) {
+  if (serverTableId) {
+    tableId = serverTableId;
     tableToken = serverToken;
+    tableQrId = serverQrId;
+    tableQrIssuedAt = serverQrIssuedAt;
   } else {
     var stored = '';
     try { stored = localStorage.getItem(TABLE_KEY) || ''; } catch (e) {}
-    var known = activeTables.some(function (t) { return t.token === stored; });
-    if (stored && known) tableToken = stored;
+    var known = activeTables.find(function (t) { return String(t.id) === String(stored); });
+    if (stored && known) tableId = String(known.id);
     else if (stored) { try { localStorage.removeItem(TABLE_KEY); } catch (e) {} }
   }
-  if (tableToken) {
-    try { localStorage.setItem(TABLE_KEY, tableToken); } catch (e) {}
-    var hidden = document.getElementById('table-token');
-    if (hidden) hidden.value = tableToken;
+  if (tableId) {
+    try { localStorage.setItem(TABLE_KEY, tableId); } catch (e) {}
+    var idHidden = document.getElementById('table-id');
+    if (idHidden) idHidden.value = tableId;
+    var tokenHidden = document.getElementById('table-token');
+    if (tokenHidden) tokenHidden.value = tableToken;
+    var qrIdHidden = document.getElementById('table-qr-id');
+    if (qrIdHidden) qrIdHidden.value = tableQrId;
+    var qrIssuedAtHidden = document.getElementById('table-qr-issued-at');
+    if (qrIssuedAtHidden) qrIssuedAtHidden.value = tableQrIssuedAt;
     var pick = document.getElementById('tq-tablepick');
-    var knownTable = activeTables.find(function (t) { return t.token === tableToken; });
+    var knownTable = activeTables.find(function (t) { return String(t.id) === String(tableId); });
     if (pick && knownTable) pick.textContent = displayTable(knownTable.label);
   }
 })();
@@ -529,13 +542,14 @@ function hideTablePicker() {
   if (modal) modal.classList.remove('show');
   try { sessionStorage.setItem('tq_table_dismissed', '1'); } catch (e) {}
 }
-function selectTable(token) {
-  if (!/^[a-f0-9]{16}$/.test(token || '')) return;
+function selectTable(id) {
+  var selected = activeTables.find(function (t) { return String(t.id) === String(id); });
+  if (!selected) return;
   try {
-    localStorage.setItem(TABLE_KEY, token);
+    localStorage.setItem(TABLE_KEY, String(selected.id));
     localStorage.setItem(ORDER_TYPE_KEY, 'Dine-in');
   } catch (e) {}
-  location.href = '?t=' + encodeURIComponent(token);
+  location.href = '?table=' + encodeURIComponent(String(selected.id));
 }
 function chooseTakeout() {
   setOrderType('Takeaway');
@@ -545,7 +559,7 @@ function chooseTakeout() {
 (function initTablePicker() {
   if (document.body.dataset.mode === 'takeout') return;
   var modal = document.getElementById('table-modal');
-  if (!modal || tableToken || currentOrderType() === 'Takeaway') return;
+  if (!modal || tableId || currentOrderType() === 'Takeaway') return;
   var dismissed = false;
   try { dismissed = sessionStorage.getItem('tq_table_dismissed') === '1'; } catch (e) {}
   if (!dismissed) setTimeout(openTablePicker, 350);
@@ -622,8 +636,8 @@ function chipStatusClass(status) {
 var orderStatusCache = {};
 function refreshOrderFeed() {
   var nums = myOrders().join(',');
-  if (!tableToken && !nums) return;
-  fetch('order_feed?t=' + encodeURIComponent(tableToken) + '&n=' + encodeURIComponent(nums))
+  if (!nums) return;
+  fetch('order_feed?n=' + encodeURIComponent(nums))
     .then(function (r) { return r.json(); })
     .then(function (data) {
       var wrap = document.getElementById('order-chips');
@@ -634,14 +648,6 @@ function refreshOrderFeed() {
       });
       var active = orders.filter(function (o) { return o.status !== 'Completed' && o.status !== 'Cancelled'; });
       wrap.innerHTML = '';
-      if (data.table) {
-        var lbl = document.createElement('span');
-        lbl.className = 'chip-label';
-        lbl.textContent = data.table.label;
-        wrap.appendChild(lbl);
-        var headTable = document.getElementById('tq-table');
-        if (headTable) headTable.textContent = displayTable(data.table.label);
-      }
       active.forEach(function (o) {
         var a = document.createElement('a');
         a.className = 'order-chip';

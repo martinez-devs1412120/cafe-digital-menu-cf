@@ -54,9 +54,43 @@ export function e(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export async function tableForToken(db, token) {
-  if (!token || !/^[a-f0-9]{16}$/.test(token)) return null;
-  return await queryOne(db, 'SELECT id, label, token FROM restaurant_tables WHERE token = ? AND is_active = 1', [token]);
+export async function tableForToken(db, token, qrId = '', issuedAt = '') {
+  const legacyToken = /^[a-f0-9]{16}$/.test(token || '');
+  const strongToken = /^[a-f0-9]{64}$/.test(token || '');
+  if (!legacyToken && !strongToken) return null;
+  if ((strongToken && (!qrId || !issuedAt)) || Boolean(qrId) !== Boolean(issuedAt)) return null;
+
+  const row = await queryOne(db,
+    `SELECT t.id, t.label, t.token, q.qr_id, q.issued_at
+       FROM restaurant_tables t
+       LEFT JOIN restaurant_table_qr_metadata q ON q.table_id = t.id
+      WHERE t.token = ? AND t.is_active = 1`,
+    [token]
+  );
+  if (!row) return null;
+  if ((qrId || issuedAt) && (row.qr_id !== qrId || row.issued_at !== issuedAt)) return null;
+  return row;
+}
+
+export async function tableForId(db, rawId) {
+  const id = Number.parseInt(rawId, 10);
+  if (!Number.isSafeInteger(id) || id <= 0 || String(id) !== String(rawId).trim()) return null;
+  return await queryOne(db, 'SELECT id, label FROM restaurant_tables WHERE id = ? AND is_active = 1', [id]);
+}
+
+export function qrIssuedLabel(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return 'Unknown';
+  return raw.replace('T', ' ').replace(/Z$/, '') + ' UTC';
+}
+
+export function tableQrUrl(base, table) {
+  const query = new URLSearchParams({
+    t: String(table.token || ''),
+    qid: String(table.qr_id || ''),
+    ts: String(table.issued_at || ''),
+  });
+  return base + '?' + query.toString();
 }
 
 export function tableDisplay(label) {

@@ -5,6 +5,12 @@ All notable changes to the Sparks Café digital menu — newest first.
 
 ## [Unreleased]
 
+### Added
+- **Table QR identity** — per-table QR IDs and issue times, 256-bit table tokens, a reissue action, and QR metadata on print sheets; old printed codes keep working until reissued
+
+### Changed
+- **Table selection** — customers choose a table by ID instead of exposing QR bearer tokens in the menu, and the live order strip now polls only the customer's own order numbers
+
 ### Removed
 - **Live-availability label** in the customer menu header — dropped the “Live · availability updates by itself” line to free up header space; background availability sync still works
 
