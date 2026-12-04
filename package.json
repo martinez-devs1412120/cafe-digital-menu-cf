@@ -7,7 +7,9 @@
     "deploy": "npx wrangler pages deploy public --project-name=sparks-aurora",
     "migrate:remote": "npx wrangler d1 execute sparks-cafe-db --remote --file=migrations/0001_schema.sql && npx wrangler d1 execute sparks-cafe-db --remote --file=migrations/0002_seed.sql",
     "migrate:local": "npx wrangler d1 execute sparks-cafe-db --local --file=migrations/0001_schema.sql && npx wrangler d1 execute sparks-cafe-db --local --file=migrations/0002_seed.sql",
-    "d1:dedupe": "npx wrangler d1 execute sparks-cafe-db --remote --file=migrations/0003_dedupe_products.sql"
+    "d1:dedupe": "npx wrangler d1 execute sparks-cafe-db --remote --file=migrations/0003_dedupe_products.sql",
+    "migrate:qr:remote": "npx wrangler d1 execute sparks-cafe-db --remote --file=migrations/0004_table_qr_metadata.sql",
+    "migrate:qr:local": "npx wrangler d1 execute sparks-cafe-db --local --file=migrations/0004_table_qr_metadata.sql"
   },
   "devDependencies": {
     "wrangler": "^3.60.0"

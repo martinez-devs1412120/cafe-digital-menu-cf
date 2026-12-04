@@ -1,4 +1,4 @@
-import { queryOne, run, tableForToken } from '../_shared/db.js';
+import { queryOne, run, tableForToken, tableForId } from '../_shared/db.js';
 import { verifyCsrf } from '../_shared/csrf.js';
 
 export async function onRequest(ctx) {
@@ -19,6 +19,9 @@ export async function onRequest(ctx) {
   let type = formData.get('order_type') || 'Dine-in';
   const mode = formData.get('mode') || '';
   const tableToken = formData.get('table_token') || '';
+  const tableQrId = formData.get('table_qr_id') || '';
+  const tableQrIssuedAt = formData.get('table_qr_issued_at') || '';
+  const selectedTableId = formData.get('table_id') || '';
   const cartStr = formData.get('cart') || '[]';
 
   if (mode === 'takeout') type = 'Takeaway';
@@ -41,7 +44,18 @@ export async function onRequest(ctx) {
     return Response.redirect(new URL('/client/?error=' + encodeURIComponent('Please add at least one item to your order.'), request.url).href, 302);
   }
 
-  const dineTable = tableToken ? await tableForToken(db, tableToken) : null;
+  let dineTable = null;
+  if (tableToken) {
+    dineTable = await tableForToken(db, tableToken, tableQrId, tableQrIssuedAt);
+    if (!dineTable) {
+      return new Response('This table QR code is invalid or outdated. Please scan the current standee.', {
+        status: 410,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+      });
+    }
+  } else if (selectedTableId) {
+    dineTable = await tableForId(db, selectedTableId);
+  }
   const tableId = dineTable ? parseInt(dineTable.id) : null;
   const tableNumber = dineTable ? String(dineTable.label) : '';
 
@@ -155,7 +169,11 @@ export async function onRequest(ctx) {
     );
     await db.batch(itemStmts);
 
-    const suffix = finalTableId ? '&t=' + encodeURIComponent(tableToken) : '';
+    const suffix = finalTableId
+      ? (tableToken
+        ? '&t=' + encodeURIComponent(tableToken) + '&qid=' + encodeURIComponent(tableQrId) + '&ts=' + encodeURIComponent(tableQrIssuedAt)
+        : '&table=' + encodeURIComponent(String(finalTableId)))
+      : '';
     return Response.redirect(new URL('/client/?order=' + encodeURIComponent(orderNumber) + suffix, request.url).href, 302);
 
   } catch (err) {
