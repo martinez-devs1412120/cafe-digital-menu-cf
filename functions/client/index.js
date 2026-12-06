@@ -1,4 +1,4 @@
-import { queryAll, queryOne, getSetting, tableForToken, tableForId, tableDisplay, tableShortLabel, productImage, e } from '../_shared/db.js';
+import { queryAll, queryOne, getSetting, tableForToken, tableDisplay, tableShortLabel, productImage, e } from '../_shared/db.js';
 import { generateCsrf, setCsrfCookie } from '../_shared/csrf.js';
 
 function md5Polyfill(str) {
@@ -30,7 +30,6 @@ export async function onRequest(ctx) {
   let tableToken = url.searchParams.get('t') || '';
   const requestedQrId = url.searchParams.get('qid') || '';
   const requestedQrIssuedAt = url.searchParams.get('ts') || '';
-  const manualTableId = url.searchParams.get('table') || '';
   let dineTable = tableToken ? await tableForToken(db, tableToken, requestedQrId, requestedQrIssuedAt) : null;
   if (tableToken && !dineTable && !takeoutMode) {
     return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR code unavailable</title><body><main><h1>This table QR code is invalid or outdated.</h1><p>Please ask a staff member for a current QR code.</p></main></body></html>', {
@@ -38,15 +37,8 @@ export async function onRequest(ctx) {
       headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
     });
   }
-  if (!dineTable && manualTableId && !takeoutMode) dineTable = await tableForId(db, manualTableId);
   if (!dineTable) tableToken = '';
   if (takeoutMode) { tableToken = ''; dineTable = null; }
-
-  let tableChoices = [];
-  if (!dineTable && !takeoutMode) {
-    tableChoices = await queryAll(db, 'SELECT id, label FROM restaurant_tables WHERE is_active=1');
-    tableChoices.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }));
-  }
 
   const cats = await queryAll(db, "SELECT c.name, COUNT(p.id) AS items FROM categories c LEFT JOIN products p ON p.category_id=c.id WHERE c.name != 'Add-ons' GROUP BY c.id, c.name HAVING items > 0 ORDER BY c.name");
   const all = await queryAll(db, 'SELECT p.*,c.name AS category FROM products p LEFT JOIN categories c ON c.id=p.category_id ORDER BY c.name,p.name');
@@ -198,14 +190,10 @@ export async function onRequest(ctx) {
   const tablePickerModal = (!dineTable && !takeoutMode) ? `
 <div class="modal" id="table-modal">
   <div class="modal-card tq-tablecard">
-    <button class="modal-close" type="button" id="table-close" aria-label="Close">✕</button>
-    <p class="eyebrow">WELCOME IN</p>
-    <h2>Which table are you at?</h2>
-    <p class="muted">Pick your table so the counter knows where to bring your order.</p>
-    <div class="tq-tablegrid" id="table-grid">
-      ${tableChoices.map(t => `<button type="button" class="tq-tableopt" data-table-id="${e(t.id)}" data-label="${e(tableDisplay(t.label))}"><span>TABLE</span><b>${e(tableShortLabel(t.label).toUpperCase())}</b></button>`).join('')}
-    </div>
-    ${!tableChoices.length ? '<p class="muted">No tables are set up yet. Ask staff, or choose take-out.</p>' : ''}
+    <button class="modal-close" type="button" id="table-close" aria-label="Close">&times;</button>
+    <p class="eyebrow">DINE-IN ORDERING</p>
+    <h2>Scan the code at your table</h2>
+    <p class="muted">For dine-in, open the QR link printed on your table and enter the current six-digit code from cafe staff. If your scanner copies the link, paste it into your browser. You can choose take-out for remote orders.</p>
     <button type="button" class="outline-btn tq-takeoutbtn" id="table-takeout">Order take-out instead</button>
   </div>
 </div>` : '';
@@ -223,7 +211,7 @@ export async function onRequest(ctx) {
     <div class="tq-headright">
       ${!takeoutMode ? (dineTable
         ? `<span class="tq-table" id="tq-table">${e(tableDisplay(dineTable.label))}</span>`
-        : `<button type="button" class="tq-table tq-tablepick" id="tq-tablepick" title="Choose your table">TABLE</button>`) : ''}
+        : `<button type="button" class="tq-table tq-tablepick" id="tq-tablepick" title="Scan the QR code at your table">TABLE</button>`) : ''}
       <a class="tq-track" href="/client/order_status">Track order</a>
       <button type="button" class="tq-cartbtn" id="tq-cartopen" title="Your order" aria-label="Your order">
         <svg viewBox="0 0 24 24"><path d="M4 6h13l-1.5 9h-10z"/><circle cx="8" cy="19" r="1.6"/><circle cx="16" cy="19" r="1.6"/></svg>
@@ -284,9 +272,10 @@ ${railHtml}
     <input type="hidden" name="table_qr_id" id="table-qr-id" value="${e(dineTable && tableToken ? dineTable.qr_id || '' : '')}">
     <input type="hidden" name="table_qr_issued_at" id="table-qr-issued-at" value="${e(dineTable && tableToken ? dineTable.issued_at || '' : '')}">
     <input type="hidden" name="order_type" id="order-type" value="${takeoutMode ? 'Takeaway' : 'Dine-in'}">
+    ${!takeoutMode ? '<div class="tq-field" id="dine-in-code-field"><label for="dine-in-code">IN-CAFE CODE</label><input id="dine-in-code" name="dine_in_code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Ask cafe staff"><small>Required for dine-in. The code changes every five minutes.</small></div>' : ''}
     <div id="tq-lines"><div class="tq-emptyline">Your order is empty — tap an item to add it.</div></div>
     <div class="tq-field"><label for="cust-name">NAME</label><input name="customer_name" id="cust-name" maxlength="120" placeholder="Optional — for the cup label" autocomplete="name"></div>
-    <div class="tq-field"><label>TABLE</label><span class="tq-val" id="rail-table">${e(dineTable ? tableDisplay(dineTable.label) : '—')}</span>${(!dineTable && !takeoutMode) ? '<button type="button" class="tq-picklink" id="rail-tablepick">Select</button>' : ''}</div>
+    <div class="tq-field"><label>TABLE</label><span class="tq-val" id="rail-table">${e(dineTable ? tableDisplay(dineTable.label) : 'Scan table QR')}</span>${(!dineTable && !takeoutMode) ? '<button type="button" class="tq-picklink" id="rail-tablepick">Dine-in help</button>' : ''}</div>
     ${!takeoutMode ? '<div class="tq-type"><button type="button" data-type="Dine-in" class="on">DINE-IN</button><button type="button" data-type="Takeaway">TAKE-OUT</button></div>' : ''}
     <input type="hidden" name="mode" value="${takeoutMode ? 'takeout' : 'normal'}">
     <div class="tq-total">TOTAL <b id="rail-total">₱0.00</b></div>

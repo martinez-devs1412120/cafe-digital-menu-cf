@@ -9,7 +9,9 @@
     "migrate:local": "npx wrangler d1 execute sparks-cafe-db --local --file=migrations/0001_schema.sql && npx wrangler d1 execute sparks-cafe-db --local --file=migrations/0002_seed.sql",
     "d1:dedupe": "npx wrangler d1 execute sparks-cafe-db --remote --file=migrations/0003_dedupe_products.sql",
     "migrate:qr:remote": "npx wrangler d1 execute sparks-cafe-db --remote --file=migrations/0004_table_qr_metadata.sql",
-    "migrate:qr:local": "npx wrangler d1 execute sparks-cafe-db --local --file=migrations/0004_table_qr_metadata.sql"
+    "migrate:qr:local": "npx wrangler d1 execute sparks-cafe-db --local --file=migrations/0004_table_qr_metadata.sql",
+    "migrate:abuse:remote": "npx wrangler d1 execute sparks-cafe-db --remote --file=migrations/0005_order_abuse_controls.sql",
+    "migrate:abuse:local": "npx wrangler d1 execute sparks-cafe-db --local --file=migrations/0005_order_abuse_controls.sql"
   },
   "devDependencies": {
     "wrangler": "^3.60.0"

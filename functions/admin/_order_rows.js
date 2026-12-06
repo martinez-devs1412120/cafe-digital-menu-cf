@@ -26,9 +26,15 @@ function orderCard(o, itemsByOrder, csrfToken) {
     return `<li>${e(String(it.quantity))} × ${display}${allergenNote}</li>`;
   }).join('');
   const next = NEXT_STATUS[o.status];
+  const needsPresenceCheck = o.status === 'Pending' && o.order_type === 'Dine-in';
+  const actionLabel = needsPresenceCheck ? 'Confirm guest & start' : ACTION_LABEL[o.status];
+  const presenceCheck = needsPresenceCheck
+    ? '<label class="bcard-confirm"><input type="checkbox" name="confirm_table_presence" value="1" required> Guest is at this table</label>'
+    : '';
   const actionHtml = next ? `
   <form method="post"><input type="hidden" name="csrf" value="${e(csrfToken)}"><input type="hidden" name="id" value="${o.id}"><input type="hidden" name="status" value="${next}">
-    <button class="baction ${ACTION_CLASS[o.status]}" type="submit">${ACTION_LABEL[o.status]}</button>
+    ${presenceCheck}
+    <button class="baction ${ACTION_CLASS[o.status]}" type="submit">${actionLabel}</button>
   </form>` : '';
   const cancelHtml = (o.status === 'Pending' || o.status === 'Preparing') ? `
   <form method="post" class="bcancel-form"><input type="hidden" name="csrf" value="${e(csrfToken)}"><input type="hidden" name="id" value="${o.id}"><input type="hidden" name="status" value="Cancelled">

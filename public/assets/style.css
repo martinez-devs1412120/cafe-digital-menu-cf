@@ -563,6 +563,13 @@ tbody tr:hover { background: rgba(0, 0, 0, .03); }
 .bcard-age { font-size: 11px; font-weight: 800; color: var(--a-muted); background: var(--a-bg); border: 1px solid var(--a-line); padding: 2px 9px; border-radius: 99px; flex: none; }
 .bcard-age.warn { color: #8a6b28; background: #fdf3e0; border-color: #ecd9b8; }
 .bcard-meta { font-size: 12.5px; color: var(--a-muted); margin-top: 3px; }
+.bcard-confirm { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--a-ink); font-size: 12px; font-weight: 700; }
+.bcard-confirm input { width: 18px; height: 18px; accent-color: var(--a-btn); }
+.dinein-code-panel { margin: 12px 0; padding: 14px 18px; border: 1px solid var(--a-line); border-radius: 12px; background: var(--a-card); }
+.dinein-code-panel p { margin: 2px 0 4px; }
+.dinein-code-panel strong { font-family: var(--serif); font-size: 30px; letter-spacing: .2em; }
+.dinein-code-panel small { color: var(--a-muted); }
+.order-safety-note { margin: 10px 0 14px; padding: 10px 13px; border-left: 4px solid var(--a-accent); border-radius: 6px; background: var(--a-bg); color: var(--a-ink); font-size: 13px; }
 .bcard-items { list-style: none; margin: 9px 0 0; padding: 8px 0 0; border-top: 1px dashed var(--a-line); font-size: 13px; line-height: 1.55; }
 .bcard-items li { padding: 1px 0; }
 .bcard-total { display: flex; justify-content: flex-end; font-weight: 800; font-size: 13.5px; margin-top: 7px; }
