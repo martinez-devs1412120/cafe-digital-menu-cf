@@ -24,6 +24,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: 62d50495ed093a57d98a7ccc809f2f1a
         run: wrangler d1 execute sparks-cafe-db --remote --yes --file=migrations/0004_table_qr_metadata.sql
 
+      - name: Apply order abuse controls migration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 62d50495ed093a57d98a7ccc809f2f1a
+        run: wrangler d1 execute sparks-cafe-db --remote --yes --file=migrations/0005_order_abuse_controls.sql
+
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

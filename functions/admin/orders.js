@@ -3,6 +3,15 @@ import { verifySession, getSessionFromCookie } from '../_shared/auth.js';
 import { adminLayout } from '../_shared/layout.js';
 import { generateCsrf, setCsrfCookie, verifyCsrf } from '../_shared/csrf.js';
 import { renderOrderBoard, renderOrderHistory } from './_order_rows.js';
+import { getCurrentDineInCode } from '../_shared/dine_in_code.js';
+
+const ALLOWED_TRANSITIONS = {
+  Pending: ['Preparing', 'Cancelled'],
+  Preparing: ['Ready', 'Cancelled'],
+  Ready: ['Completed'],
+  Completed: [],
+  Cancelled: [],
+};
 
 export async function onRequest(ctx) {
   const { request, env } = ctx;
@@ -15,6 +24,7 @@ export async function onRequest(ctx) {
   if (!session) return Response.redirect(new URL('/admin/login', request.url).href, 302);
 
   const q = (url.searchParams.get('q') || '').trim();
+  const presenceError = url.searchParams.get('error') === 'verify_presence';
 
   if (request.method === 'POST') {
     const formData = await request.formData();
@@ -23,7 +33,16 @@ export async function onRequest(ctx) {
       const newStatus = formData.get('status') || '';
       const orderId = parseInt(formData.get('id') || 0);
       if (orderId > 0 && ORDER_STATUSES.includes(newStatus)) {
-        await run(db, 'UPDATE orders SET status = ? WHERE id = ?', [newStatus, orderId]);
+        const currentOrder = await queryOne(db, 'SELECT order_type, status FROM orders WHERE id = ?', [orderId]);
+        const allowed = currentOrder && (ALLOWED_TRANSITIONS[currentOrder.status] || []).includes(newStatus);
+        if (allowed) {
+          const needsPresenceCheck = currentOrder.order_type === 'Dine-in' && currentOrder.status === 'Pending' && newStatus === 'Preparing';
+          if (needsPresenceCheck && formData.get('confirm_table_presence') !== '1') {
+            const target = '/admin/orders?error=verify_presence' + (q ? '&q=' + encodeURIComponent(q) : '');
+            return Response.redirect(new URL(target, request.url).href, 303);
+          }
+          await run(db, 'UPDATE orders SET status = ? WHERE id = ?', [newStatus, orderId]);
+        }
       }
     }
     return Response.redirect(new URL('/admin/orders' + (q ? '?q=' + encodeURIComponent(q) : ''), request.url).href, 302);
@@ -31,6 +50,8 @@ export async function onRequest(ctx) {
 
   const shopName = await getSetting(db, 'shop_name', 'SPARKS CAFE');
   const csrfToken = generateCsrf();
+  const codeServerTime = Date.now();
+  const dineInCode = await getCurrentDineInCode(secret, codeServerTime);
 
   // The board shows every active order (no pagination — a cafe's live queue
   // is small); search still filters server-side across all columns.
@@ -64,7 +85,10 @@ export async function onRequest(ctx) {
 
   const bodyHtml = `
 <div class="page-heading"><div><p class="eyebrow">SALES &amp; FULFILLMENT</p><h1>Orders</h1><p class="muted">Live board — tap a card to move it along. This page updates itself.</p></div></div>
+${presenceError ? '<p class="error">Confirm that the guest is at the listed table before starting a dine-in order.</p>' : ''}
 ${statsHtml}
+<section class="dinein-code-panel"><div><span class="eyebrow">ON-SITE DINE-IN CODE</span><p><strong>${e(dineInCode.code)}</strong></p><small>Give this current code only to guests in the cafe. It changes every five minutes.</small></div></section>
+<div class="order-safety-note">Dine-in orders stay pending until staff confirm the guest is at the listed table. Takeaway orders do not require the on-site code.</div>
 <div class="orders-toolbar panel">
  <form class="order-search" method="get"><input name="q" value="${e(q)}" placeholder="Search order # or customer" maxlength="60"><button class="small-btn" type="submit">Search</button></form>
  <span class="board-stamp" id="orders-updated">Updated just now</span>
@@ -76,7 +100,8 @@ ${boardHtml}
 ${historyHtml}`;
 
   const html = adminLayout(session, 'Orders', shopName, '/admin/orders', bodyHtml, csrfToken);
-  const headers = new Headers({ 'Content-Type': 'text/html;charset=utf-8' });
+  const headers = new Headers({ 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-store, private', 'Referrer-Policy': 'no-referrer' });
   setCsrfCookie(headers, csrfToken);
-  return new Response(html, { headers });
+  const htmlWithCodeRefresh = html.replace('</body>', `<script>setTimeout(function(){window.location.reload()}, ${Math.max(1000, dineInCode.expiresAt - codeServerTime + 500)});</script></body>`);
+  return new Response(htmlWithCodeRefresh, { headers });
 }

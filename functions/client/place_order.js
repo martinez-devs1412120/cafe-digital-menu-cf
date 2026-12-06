@@ -1,5 +1,18 @@
-import { queryOne, run, tableForToken, tableForId } from '../_shared/db.js';
+import { queryOne, run, tableForToken } from '../_shared/db.js';
 import { verifyCsrf } from '../_shared/csrf.js';
+import { consumeOrderSubmission } from '../_shared/order_rate_limit.js';
+import { verifyDineInCode } from '../_shared/dine_in_code.js';
+
+function returnToMenu(request, message, tableToken = '', tableQrId = '', tableQrIssuedAt = '') {
+  const target = new URL('/client/', request.url);
+  target.searchParams.set('error', message);
+  if (tableToken && tableQrId && tableQrIssuedAt) {
+    target.searchParams.set('t', tableToken);
+    target.searchParams.set('qid', tableQrId);
+    target.searchParams.set('ts', tableQrIssuedAt);
+  }
+  return Response.redirect(target.href, 303);
+}
 
 export async function onRequest(ctx) {
   const { request, env } = ctx;
@@ -15,13 +28,35 @@ export async function onRequest(ctx) {
     return Response.redirect(new URL('/client/?error=' + encodeURIComponent('Invalid form token. Please try again.'), request.url).href, 302);
   }
 
+  let rateLimit;
+  try {
+    rateLimit = await consumeOrderSubmission(db, request, env.SESSION_SECRET);
+  } catch {
+    return new Response('Order protection is temporarily unavailable. Please try again shortly or ask cafe staff for help.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+    });
+  }
+  if (rateLimit.unavailable) {
+    return new Response('Order protection is not configured. Please ask cafe staff for help.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+    });
+  }
+  if (!rateLimit.allowed) {
+    return new Response('Too many order attempts from this internet connection. Please wait a few minutes or ask cafe staff for help.', {
+      status: 429,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Retry-After': String(rateLimit.retryAfter) },
+    });
+  }
+
   let name = (formData.get('customer_name') || '').trim();
   let type = formData.get('order_type') || 'Dine-in';
   const mode = formData.get('mode') || '';
   const tableToken = formData.get('table_token') || '';
   const tableQrId = formData.get('table_qr_id') || '';
   const tableQrIssuedAt = formData.get('table_qr_issued_at') || '';
-  const selectedTableId = formData.get('table_id') || '';
+  const dineInCode = formData.get('dine_in_code') || '';
   const cartStr = formData.get('cart') || '[]';
 
   if (mode === 'takeout') type = 'Takeaway';
@@ -45,7 +80,13 @@ export async function onRequest(ctx) {
   }
 
   let dineTable = null;
-  if (tableToken) {
+  if (type === 'Dine-in') {
+    if (!tableToken || !tableQrId || !tableQrIssuedAt) {
+      return new Response('Dine-in orders require the QR code at your table. Table numbers cannot be selected from the public menu. For remote orders, choose Take-out.', {
+        status: 403,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+      });
+    }
     dineTable = await tableForToken(db, tableToken, tableQrId, tableQrIssuedAt);
     if (!dineTable) {
       return new Response('This table QR code is invalid or outdated. Please scan the current standee.', {
@@ -53,14 +94,27 @@ export async function onRequest(ctx) {
         headers: { 'Content-Type': 'text/plain;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
       });
     }
-  } else if (selectedTableId) {
-    dineTable = await tableForId(db, selectedTableId);
+    let codeIsValid = false;
+    try {
+      codeIsValid = await verifyDineInCode(dineInCode, env.SESSION_SECRET);
+    } catch {
+      return new Response('Dine-in protection is temporarily unavailable. Please ask cafe staff for help.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+      });
+    }
+    if (!codeIsValid) {
+      return returnToMenu(request, 'The dine-in code is missing or expired. Ask cafe staff for the current six-digit code and try again.', tableToken, tableQrId, tableQrIssuedAt);
+    }
   }
   const tableId = dineTable ? parseInt(dineTable.id) : null;
   const tableNumber = dineTable ? String(dineTable.label) : '';
 
   if (type === 'Dine-in' && !tableId) {
-    return Response.redirect(new URL('/client/?error=' + encodeURIComponent('Please choose your table, or switch to Take-out.'), request.url).href, 302);
+    return new Response('This table is no longer active. Please scan a current table QR code or ask cafe staff for help.', {
+      status: 410,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+    });
   }
 
   const finalTableId = type === 'Takeaway' ? null : tableId;

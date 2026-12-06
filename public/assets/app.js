@@ -22,6 +22,16 @@ function setOrderType(type) {
   var hidden = document.getElementById('order-type');
   if (hidden) hidden.value = type;
   document.querySelectorAll('.tq-type button').forEach(function (b) { b.classList.toggle('on', b.dataset.type === type); });
+  var codeField = document.getElementById('dine-in-code-field');
+  var codeInput = document.getElementById('dine-in-code');
+  if (codeField) {
+    var dineInWithQr = type === 'Dine-in' && !!document.getElementById('table-token')?.value;
+    codeField.style.display = type === 'Dine-in' ? '' : 'none';
+    if (codeInput) {
+      codeInput.required = dineInWithQr;
+      if (!dineInWithQr) codeInput.value = '';
+    }
+  }
   try { localStorage.setItem(ORDER_TYPE_KEY, type); } catch (e) {}
 }
 
@@ -395,11 +405,21 @@ document.getElementById('order-form')?.addEventListener('submit', function (e) {
     if (typeEl) typeEl.value = 'Takeaway';
   }
   var typeEl = document.getElementById('order-type');
-  var tableIdEl = document.getElementById('table-id');
-  if (typeEl && typeEl.value === 'Dine-in' && document.body.dataset.mode !== 'takeout' && tableIdEl && !tableIdEl.value) {
-    e.preventDefault();
-    openTablePicker();
-    toast('Pick your table first — or switch to Take-out.');
+  if (typeEl && typeEl.value === 'Dine-in' && document.body.dataset.mode !== 'takeout') {
+    var tableIdEl = document.getElementById('table-id');
+    var tableTokenEl = document.getElementById('table-token');
+    var qrIdEl = document.getElementById('table-qr-id');
+    var issuedAtEl = document.getElementById('table-qr-issued-at');
+    var dineCodeEl = document.getElementById('dine-in-code');
+    if (!tableIdEl?.value || !tableTokenEl?.value || !qrIdEl?.value || !issuedAtEl?.value) {
+      e.preventDefault();
+      openTablePicker();
+      toast('Scan the QR code at your table, or switch to Take-out.');
+    } else if (!dineCodeEl || !/^[0-9]{6}$/.test(dineCodeEl.value.trim())) {
+      e.preventDefault();
+      if (dineCodeEl) dineCodeEl.focus();
+      toast('Enter the current six-digit code from cafe staff.');
+    }
   }
   if (e.defaultPrevented) return;
   // The redirect can take a moment on a phone connection — show that the
@@ -488,51 +508,31 @@ function refreshAvailability() {
 setInterval(refreshAvailability, 20000);
 
 /* ===== Table anchoring + live order alerts (unchanged mechanics) ===== */
-var TABLE_KEY = 'dailycup_table_id_v2';
 var MY_ORDERS_KEY = 'dailycup_my_orders';
 var tableId = '';
 var tableToken = '';
 var tableQrId = '';
 var tableQrIssuedAt = '';
-var activeTables = [];
 (function () {
-  // Public table choices carry IDs only, never the QR bearer tokens.
   var serverTableId = document.body.getAttribute('data-table-id') || '';
   var serverToken = document.body.getAttribute('data-table-token') || '';
   var serverQrId = document.body.getAttribute('data-table-qr-id') || '';
   var serverQrIssuedAt = document.body.getAttribute('data-table-qr-issued-at') || '';
-  document.querySelectorAll('#table-grid .tq-tableopt').forEach(function (b) {
-    activeTables.push({ id: b.dataset.tableId || '', label: b.dataset.label || b.textContent.trim() });
-  });
-  if (serverTableId) {
+  if (serverTableId && serverToken && serverQrId && serverQrIssuedAt) {
     tableId = serverTableId;
     tableToken = serverToken;
     tableQrId = serverQrId;
     tableQrIssuedAt = serverQrIssuedAt;
   } else {
-    var stored = '';
-    try { stored = localStorage.getItem(TABLE_KEY) || ''; } catch (e) {}
-    var known = activeTables.find(function (t) { return String(t.id) === String(stored); });
-    if (stored && known) tableId = String(known.id);
-    else if (stored) { try { localStorage.removeItem(TABLE_KEY); } catch (e) {} }
-  }
-  if (tableId) {
-    try { localStorage.setItem(TABLE_KEY, tableId); } catch (e) {}
-    var idHidden = document.getElementById('table-id');
-    if (idHidden) idHidden.value = tableId;
-    var tokenHidden = document.getElementById('table-token');
-    if (tokenHidden) tokenHidden.value = tableToken;
-    var qrIdHidden = document.getElementById('table-qr-id');
-    if (qrIdHidden) qrIdHidden.value = tableQrId;
-    var qrIssuedAtHidden = document.getElementById('table-qr-issued-at');
-    if (qrIssuedAtHidden) qrIssuedAtHidden.value = tableQrIssuedAt;
-    var pick = document.getElementById('tq-tablepick');
-    var knownTable = activeTables.find(function (t) { return String(t.id) === String(tableId); });
-    if (pick && knownTable) pick.textContent = displayTable(knownTable.label);
+    try { localStorage.removeItem('dailycup_table_id_v2'); } catch (e) {}
+    ['table-id', 'table-token', 'table-qr-id', 'table-qr-issued-at'].forEach(function (id) {
+      var field = document.getElementById(id);
+      if (field) field.value = '';
+    });
   }
 })();
 
-/* ===== table picker for customers who joined WiFi but never scanned a table QR ===== */
+/* ===== dine-in help for customers without a table QR ===== */
 function openTablePicker() {
   var modal = document.getElementById('table-modal');
   if (modal) modal.classList.add('show');
@@ -542,15 +542,7 @@ function hideTablePicker() {
   if (modal) modal.classList.remove('show');
   try { sessionStorage.setItem('tq_table_dismissed', '1'); } catch (e) {}
 }
-function selectTable(id) {
-  var selected = activeTables.find(function (t) { return String(t.id) === String(id); });
-  if (!selected) return;
-  try {
-    localStorage.setItem(TABLE_KEY, String(selected.id));
-    localStorage.setItem(ORDER_TYPE_KEY, 'Dine-in');
-  } catch (e) {}
-  location.href = '?table=' + encodeURIComponent(String(selected.id));
-}
+function selectTable() { openTablePicker(); }
 function chooseTakeout() {
   setOrderType('Takeaway');
   hideTablePicker();
@@ -565,7 +557,8 @@ function chooseTakeout() {
   if (!dismissed) setTimeout(openTablePicker, 350);
 })();
 (function initOrderType() {
-  if (currentOrderType() === 'Takeaway') setOrderType('Takeaway');
+  if (document.body.dataset.mode === 'takeout') return;
+  setOrderType(currentOrderType() === 'Takeaway' ? 'Takeaway' : 'Dine-in');
 })();
 
 function myOrders() {
