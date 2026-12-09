@@ -24,11 +24,11 @@ gh pr create --fill          # if you have the GitHub CLI
 # or open the "Compare & pull request" link GitHub prints after pushing
 ```
 
-6. Wait for the **Deploy to Cloudflare Pages** check to pass on the PR, then merge it on GitHub. Merging is what deploys to production.
+6. Review and test the branch locally, then merge the PR on GitHub. The **Deploy to Cloudflare Pages** workflow runs on `main` after the merge, not on the PR; open the Actions run to confirm the deployment.
 
 ## Changelog rule
 
-Every PR that changes behavior must also add a dated entry to **`CHANGELOG.md`** (newest first, under `## [Unreleased]`). Updates, new features, and fixes — one line each, so the file always reflects the current state of the app.
+Every PR that changes behavior must also add an entry to **`CHANGELOG.md`** (newest first, under `## [Unreleased]`). Updates, new features, and fixes — one line each, so the file always reflects the current state of the app.
 
 ## For AI assistants working in this repo
 
@@ -42,9 +42,15 @@ If you are an AI (ZCode, Cursor, Claude, …) operating on a clone of this proje
 
 ```bash
 npm install
-npm run dev            # → http://localhost:8788  (menu: /client · admin: /admin)
-npm run migrate:local  # if the local database is empty
+copy .dev.vars.example .dev.vars    # macOS/Linux: cp .dev.vars.example .dev.vars
+# edit .dev.vars and set SESSION_SECRET to a long random value
+npm run migrate:local               # applies all five migrations to local D1
+npm run dev                         # → http://localhost:8788  (menu: /client · staff login: /admin/login)
 ```
+
+`SESSION_SECRET` is required for admin login, the rotating dine-in code, and order rate limiting. For the first production database, run `npm run migrate:remote` once before deploying; the deploy workflow repeats only migrations `0004` and `0005`.
+
+See **`README.md`** for the full route, feature, configuration, and deployment reference.
 
 ## Never commit
 

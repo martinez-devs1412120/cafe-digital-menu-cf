@@ -1,0 +1,7 @@
+# Local Cloudflare Pages secrets. Copy this file to .dev.vars (which is git-ignored)
+# and replace the placeholder value.
+#
+# SESSION_SECRET signs admin sessions, derives the rotating six-digit dine-in
+# code, and keys the per-connection order-submission rate limit. Use a long,
+# random value. The same value must be configured as a Pages secret in production.
+SESSION_SECRET=replace-with-a-long-random-string

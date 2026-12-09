@@ -1,7 +1,15 @@
-import { ORDER_STATUSES, orderStatusCounts, fetchOrdersPage, run } from '../_shared/db.js';
+import { ORDER_STATUSES, orderStatusCounts, fetchOrdersPage, run, queryOne } from '../_shared/db.js';
 import { verifySession, getSessionFromCookie } from '../_shared/auth.js';
 import { generateCsrf, getCsrfFromCookie, verifyCsrf } from '../_shared/csrf.js';
 import { renderOrderBoard } from './_order_rows.js';
+
+const ALLOWED_TRANSITIONS = {
+  Pending: ['Preparing', 'Cancelled'],
+  Preparing: ['Ready', 'Cancelled'],
+  Ready: ['Completed'],
+  Completed: [],
+  Cancelled: [],
+};
 
 export async function onRequest(ctx) {
   const { request, env } = ctx;
@@ -24,7 +32,13 @@ export async function onRequest(ctx) {
       const newStatus = formData.get('status') || '';
       const orderId = parseInt(formData.get('id') || 0);
       if (orderId > 0 && ORDER_STATUSES.includes(newStatus)) {
-        await run(db, 'UPDATE orders SET status = ? WHERE id = ?', [newStatus, orderId]);
+        const currentOrder = await queryOne(db, 'SELECT order_type, status FROM orders WHERE id = ?', [orderId]);
+        const allowed = currentOrder && (ALLOWED_TRANSITIONS[currentOrder.status] || []).includes(newStatus);
+        const needsPresenceCheck = currentOrder && currentOrder.order_type === 'Dine-in'
+          && currentOrder.status === 'Pending' && newStatus === 'Preparing';
+        if (allowed && (!needsPresenceCheck || formData.get('confirm_table_presence') === '1')) {
+          await run(db, 'UPDATE orders SET status = ? WHERE id = ?', [newStatus, orderId]);
+        }
       }
     }
     return Response.redirect(new URL('/admin/orders' + (q ? '?q=' + encodeURIComponent(q) : ''), request.url).href, 302);
